@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F4C5C">
+<title>Carteira | Desafio da Poupança 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{nevoa:'#F2F5F7',petroleo:'#0F4C5C',coral:'#FF6B4A',tinta:'#12323A'},fontFamily:{sans:['Manrope','system-ui','sans-serif']}}}}</script>
+<style type="text/tailwindcss">
+.card{@apply bg-white rounded-2xl p-4 shadow-sm}
+.btn{@apply rounded-xl px-4 py-3 font-semibold text-sm active:scale-95 transition}
+.pri{@apply btn bg-coral text-tinta}
+.sec{@apply btn bg-petroleo/10 text-petroleo}
+.campo{@apply w-full rounded-xl border border-slate-300 p-3 bg-white}
+.cel{@apply h-14 rounded-xl bg-white border border-slate-200 text-[13px] font-semibold tabular-nums active:scale-90 transition duration-200}
+.cel.pago{@apply bg-petroleo border-petroleo text-white}
+.aba{@apply py-3 text-xs font-semibold text-slate-500 border-t-4 border-transparent}
+.aba.on,.chip.on{@apply text-tinta border-coral}
+.chip{@apply shrink-0 rounded-full border-2 border-transparent bg-white px-4 py-2 text-sm font-semibold text-slate-600}
+dialog{@apply rounded-2xl p-5 w-[92%] max-w-sm text-tinta}
+dialog::backdrop{background:rgb(15 76 92/.6)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #FF6B4A;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="bg-nevoa text-tinta font-sans pb-28">
+<main class="max-w-4xl mx-auto p-4 space-y-4">
+
+<section id="v-carteira" class="space-y-4">
+  <h1 id="ola" class="text-lg font-extrabold"></h1>
+  <div id="intro" class="card flex gap-3 items-center text-sm" hidden>
+    <p class="flex-1">Toque em um valor na Tabela quando guardar o dinheiro. Tudo fica salvo neste aparelho.</p>
+    <button class="sec" data-a="fecharIntro">Entendi</button>
+  </div>
+  <div id="banner" class="rounded-2xl border-2 border-coral bg-white p-4 text-sm font-semibold" hidden>🔔 Você ainda não guardou nada hoje.</div>
+  <div class="rounded-3xl bg-petroleo text-white p-6">
+    <p class="text-sm opacity-80">Total guardado</p>
+    <p id="total" class="text-4xl font-extrabold tabular-nums"></p>
+    <div class="mt-4 h-3 rounded-full bg-white/20 overflow-hidden"><div id="barra" class="h-full bg-white transition-all duration-700"></div></div>
+    <div class="flex justify-between mt-2 text-sm"><span id="pct"></span><span id="qtd"></span></div>
+    <p id="falta" class="mt-3 text-sm"></p>
+    <span id="meta" class="inline-block mt-2 rounded-full bg-coral text-tinta px-3 py-1 text-sm font-extrabold" hidden>Meta batida! 🎉</span>
+  </div>
+  <div class="card space-y-2">
+    <h2 class="font-extrabold">Depósito de hoje</h2>
+    <button class="pri w-full" id="s-menor" data-a="sugerir" data-t="menor"></button>
+    <button class="sec w-full" id="s-maior" data-a="sugerir" data-t="maior"></button>
+    <button class="sec w-full" data-a="sugerir" data-t="acaso">Sortear um valor</button>
+  </div>
+  <div id="convite" class="card text-sm" hidden>
+    <p class="mb-2">Você já fez 3 depósitos. Que tal guardar uma cópia do seu progresso?</p>
+    <button class="sec" data-a="aba" data-t="ajustes">Ver opções de backup</button>
+  </div>
+</section>
+
+<section id="v-tabela" class="space-y-3" hidden>
+  <div id="filtros" class="flex gap-2 overflow-x-auto pb-1"></div>
+  <p id="resumo" class="text-sm text-slate-600"></p>
+  <div id="grade" class="grid grid-cols-5 md:grid-cols-10 gap-2"></div>
+</section>
+
+<section id="v-extrato" class="card" hidden>
+  <h2 class="font-extrabold mb-2">Extrato</h2>
+  <ul id="lista" class="divide-y divide-slate-100"></ul>
+</section>
+
+<section id="v-ajustes" class="space-y-4" hidden>
+  <div class="card space-y-3">
+    <h2 class="font-extrabold">Lembrete diário</h2>
+    <label class="block text-sm">Horário<input id="hora" type="time" class="campo mt-1"></label>
+    <label class="flex justify-between items-center text-sm font-semibold">Ativar notificação<input id="ativo" type="checkbox" class="w-6 h-6 accent-[#FF6B4A]"></label>
+    <p id="perm" class="text-xs text-slate-600"></p>
+    <button class="pri w-full" data-a="testar">🔔 Testar lembrete agora</button>
+  </div>
+  <div class="card space-y-2">
+    <h2 class="font-extrabold">Perfil e backup</h2>
+    <label class="block text-sm">Apelido (opcional)<input id="nome" maxlength="30" class="campo mt-1"></label>
+    <button class="sec w-full" data-a="exportar">Exportar progresso (JSON)</button>
+    <button class="sec w-full" data-a="importar">Importar backup (JSON)</button>
+    <input id="arquivo" type="file" accept=".json,application/json" hidden>
+    <button class="pri w-full" data-a="nuvem">Salvar na nuvem / Acessar em outro celular</button>
+    <button class="btn w-full text-red-700" data-a="resetar">Resetar desafio</button>
+  </div>
+</section>
+</main>
+
+<nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 grid grid-cols-4" style="padding-bottom:env(safe-area-inset-bottom)">
+  <button class="aba" data-a="aba" data-t="carteira">👛<br>Carteira</button>
+  <button class="aba" data-a="aba" data-t="tabela">🔢<br>Tabela</button>
+  <button class="aba" data-a="aba" data-t="extrato">🧾<br>Extrato</button>
+  <button class="aba" data-a="aba" data-t="ajustes">⚙️<br>Ajustes</button>
+</nav>
+<div id="toast" role="status" class="fixed bottom-24 inset-x-4 mx-auto max-w-sm rounded-xl bg-tinta text-white text-sm p-3 text-center" hidden></div>
+
+<dialog id="dlg">
+  <h3 id="d-titulo" class="font-extrabold text-lg"></h3>
+  <p id="d-texto" class="text-sm my-3"></p>
+  <form method="dialog" class="flex gap-2 justify-end"><button class="sec" value="nao">Cancelar</button><button class="pri" value="sim">Confirmar</button></form>
+</dialog>
+<dialog id="d-nuvem">
+  <h3 class="font-extrabold text-lg">Seu progresso em qualquer celular</h3>
+  <p class="text-sm my-3">Com a nuvem, você recupera a carteira se trocar de aparelho ou limpar o navegador. A sincronização ainda não está disponível. Por enquanto, use o backup em JSON.</p>
+  <input type="email" class="campo mb-2" placeholder="nome@email.com" aria-label="Seu e-mail" id="email">
+  <button class="pri w-full mb-2" data-a="entrar" data-t="email">Receber link mágico</button>
+  <button class="sec w-full mb-2" data-a="entrar" data-t="google">Continuar com Google</button>
+  <form method="dialog"><button class="btn w-full">Fechar</button></form>
+</dialog>
+
+<script>
+const CHAVE='desafio2027', N=317, META=1004890;
+const valor=i=>10+20*i; // em centavos, sem erro de arredondamento
+const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const dia=(d=new Date())=>d.toLocaleDateString('pt-BR');
+const $=id=>document.getElementById(id);
+const padrao=()=>({pagos:{},nome:'',hora:'20:00',ativo:false,avisado:'',intro:false});
+
+// Aceita só dados válidos (usado ao carregar e ao importar)
+function limpar(d){
+  if(!d||typeof d.pagos!=='object'||!d.pagos) throw Error();
+  const s=padrao();
+  for(const [k,v] of Object.entries(d.pagos))
+    if(/^\d+$/.test(k)&&+k<N&&!isNaN(Date.parse(v))) s.pagos[k]=v;
+  if(typeof d.nome==='string') s.nome=d.nome.slice(0,30);
+  if(/^\d\d:\d\d$/.test(d.hora)) s.hora=d.hora;
+  s.ativo=!!d.ativo; s.intro=!!d.intro; s.avisado=String(d.avisado||'');
+  return s;
+}
+const Local={
+  ler(){try{return limpar(JSON.parse(localStorage.getItem(CHAVE)))}catch{return padrao()}},
+  gravar(s){try{localStorage.setItem(CHAVE,JSON.stringify(s))}catch{toast('Não foi possível salvar neste navegador. Exporte um backup.')}}
+};
+// Ponto de integração: implemente com Supabase ou Firebase
+const Nuvem={
+  async entrar(provedor,email){throw Error('Sincronização em breve')},
+  async enviar(estado){}, async baixar(){return null}
+};
+
+let S=Local.ler(), filtro='todos', tt;
+const salvar=()=>{Local.gravar(S);render()};
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
+function confirmar(titulo,texto,ok){
+  const d=$('dlg'); $('d-titulo').textContent=titulo; $('d-texto').textContent=texto;
+  d.returnValue=''; d.onclose=()=>d.returnValue==='sim'&&ok(); d.showModal();
+}
+const indices=[...Array(N).keys()];
+const pendentes=()=>indices.filter(i=>!S.pagos[i]);
+
+function marcar(i){
+  if(S.pagos[i]) return confirmar('Desmarcar depósito?',`${brl(valor(i))} volta para os pendentes.`,()=>{delete S.pagos[i];salvar()});
+  S.pagos[i]=new Date().toISOString(); salvar(); toast(`${brl(valor(i))} guardado`);
+}
+
+const FILTROS={todos:['Todos',()=>true],pend:['Pendentes',i=>!S.pagos[i]],pagos:['Pagos',i=>S.pagos[i]],menor:['Até R$ 10',i=>valor(i)<=1000],maior:['R$ 50 ou mais',i=>valor(i)>=5000]};
+
+indices.forEach(i=>{
+  const b=document.createElement('button');
+  b.className='cel'; b.dataset.a='marcar'; b.dataset.t=i;
+  b.textContent=(valor(i)/100).toFixed(2).replace('.',',');
+  $('grade').append(b);
+});
+
+function render(){
+  const pagos=Object.keys(S.pagos), total=pagos.reduce((a,i)=>a+valor(+i),0), p=total/META*100;
+  $('ola').textContent=S.nome?`Olá, ${S.nome}`:'Desafio da Poupança 2027';
+  $('total').textContent=brl(total);
+  $('barra').style.width=p+'%';
+  $('pct').textContent=(Math.floor(p*10)/10).toLocaleString('pt-BR')+'% concluído';
+  $('qtd').textContent=`${pagos.length} / ${N} depósitos`;
+  $('falta').textContent=`Faltam ${brl(META-total)} para ${brl(META)}`;
+  $('meta').hidden=total<META;
+  $('intro').hidden=S.intro;
+  $('convite').hidden=pagos.length<3;
+  $('banner').hidden=total>=META||Object.values(S.pagos).some(d=>dia(new Date(d))===dia());
+  const l=pendentes();
+  $('s-menor').hidden=$('s-maior').hidden=!l.length;
+  if(l.length){
+    $('s-menor').textContent=`Dia apertado? Guardar ${brl(valor(l[0]))}`;
+    $('s-maior').textContent=`Renda extra? Guardar ${brl(valor(l.at(-1)))}`;
+  }
+  let n=0,soma=0;
+  [...$('grade').children].forEach((b,i)=>{
+    b.classList.toggle('pago',!!S.pagos[i]);
+    b.setAttribute('aria-pressed',!!S.pagos[i]);
+    b.hidden=!FILTROS[filtro][1](i);
+    b.style.order=filtro==='maior'?N-i:'';
+    if(!b.hidden){n++;soma+=valor(i)}
+  });
+  $('resumo').textContent=n?`${n} valores, somando ${brl(soma)}`:'Nenhum valor neste filtro.';
+  $('filtros').innerHTML=Object.entries(FILTROS).map(([k,[r]])=>`<button class="chip ${k===filtro?'on':''}" data-a="filtro" data-t="${k}">${r}</button>`).join('');
+  const hist=Object.entries(S.pagos).sort((a,b)=>b[1].localeCompare(a[1]));
+  $('lista').innerHTML=hist.map(([i,d])=>`<li class="flex justify-between py-3 text-sm"><span>${new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span><b class="text-petroleo">+ ${brl(valor(+i))}</b></li>`).join('')||'<li class="text-sm py-3">Seu primeiro depósito aparece aqui. Escolha um valor na Tabela.</li>';
+  $('hora').value=S.hora; $('ativo').checked=S.ativo; $('nome').value=S.nome;
+  $('perm').textContent=!('Notification' in window)?'Este navegador não oferece notificações. O aviso aparece dentro do app.':Notification.permission==='denied'?'Notificações bloqueadas. Libere nas configurações do navegador.':'As notificações funcionam com o app aberto, em navegadores compatíveis.';
+}
+
+async function pedirPermissao(){
+  try{return 'Notification' in window && await Notification.requestPermission()==='granted'}catch{return false}
+}
+async function lembrar(){
+  const msg='Hora de guardar um valor do seu desafio!';
+  try{
+    if(Notification.permission!=='granted') throw 0;
+    new Notification('Desafio 2027',{body:msg});
+    toast(msg);
+  }catch{toast(msg+' (aviso só dentro do app)')}
+}
+
+const acoes={
+  aba(t){['carteira','tabela','extrato','ajustes'].forEach(v=>$('v-'+v).hidden=v!==t);
+    document.querySelectorAll('.aba').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)},
+  marcar:t=>marcar(+t),
+  filtro(t){filtro=t;render()},
+  fecharIntro(){S.intro=true;salvar()},
+  sugerir(t){
+    const l=pendentes(); if(!l.length) return toast('Todos os depósitos já foram feitos!');
+    const i=t==='menor'?l[0]:t==='maior'?l.at(-1):l[Math.random()*l.length|0];
+    confirmar('Guardar este valor?',brl(valor(i)),()=>marcar(i));
+  },
+  async testar(){await pedirPermissao();render();lembrar()},
+  exportar(){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+    a.download=`desafio2027-${new Date().toISOString().slice(0,10)}.json`;
+    a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  },
+  importar(){$('arquivo').click()},
+  resetar(){confirmar('Resetar desafio?','Todos os depósitos e ajustes serão apagados. Exporte um backup antes, se quiser.',()=>{S=padrao();salvar();toast('Desafio resetado')})},
+  nuvem(){$('d-nuvem').showModal()},
+  async entrar(t){try{await Nuvem.entrar(t,$('email').value)}catch(e){$('d-nuvem').close();toast(e.message)}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.t)});
+
+$('nome').onchange=e=>{S.nome=e.target.value.trim();salvar()};
+$('hora').onchange=e=>{if(e.target.value){S.hora=e.target.value;S.avisado='';salvar()}};
+$('ativo').onchange=async e=>{S.ativo=e.target.checked;salvar();if(S.ativo){await pedirPermissao();render()}};
+$('arquivo').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const novo=limpar(JSON.parse(await f.text()));
+    confirmar('Importar backup?',`O progresso atual será substituído por ${Object.keys(novo.pagos).length} depósitos.`,()=>{S=novo;salvar();toast('Backup importado')});
+  }catch{toast('Arquivo inválido. Escolha um JSON exportado por este app.')}
+};
+
+function verificar(){
+  render();
+  const agora=new Date().toTimeString().slice(0,5);
+  if(S.ativo&&agora>=S.hora&&S.avisado!==dia()&&!$('banner').hidden){S.avisado=dia();salvar();lembrar()}
+}
+acoes.aba('carteira'); verificar(); setInterval(verificar,30000);
+</script>
+</body>
+</html>
