@@ -24,10 +24,4 @@ Aplicativo web responsivo (**mobile-first**) com experiência de carteira digita
 - **Lembretes diários:** configuração de horário, permissão via *Web Notifications API*, banner interno diário e botão de teste.
 - **Backup e evolução:** persistência automática em `localStorage`, exportar/importar **JSON**, reset com confirmação e base desacoplada para futura sincronização na nuvem.
 
-## Como Rodar
-
-Se o projeto estiver em um único arquivo `index.html` (com Tailwind CSS via CDN e JavaScript puro):
-
-1. Clone o repositório:
-   ```bash
-   git clone <url-do-repositorio>
+DVCO TECH - Desenvolvedor Michel Jorge
