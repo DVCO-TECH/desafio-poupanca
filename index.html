@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F4C5C">
 <title>Carteira | Desafio da Poupança 2027</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F4C5C'/%3E%3Crect x='14' y='20' width='36' height='26' rx='6' fill='%23F2F5F7'/%3E%3Crect x='34' y='29' width='18' height='8' rx='4' fill='%23FF6B4A'/%3E%3Ccircle cx='39' cy='33' r='2' fill='%230F4C5C'/%3E%3C/svg%3E">
+
+<!-- Favicon e ícone para tela inicial do celular -->
+<link rel="icon" href="logo.jpeg">
+<link rel="apple-touch-icon" href="logo.jpeg">
+
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script>tailwind.config={theme:{extend:{colors:{nevoa:'#F2F5F7',petroleo:'#0F4C5C',coral:'#FF6B4A',tinta:'#12323A'},fontFamily:{sans:['Manrope','system-ui','sans-serif']}}}}</script>
@@ -31,7 +35,15 @@ dialog::backdrop{background:rgb(15 76 92/.6)}
 <main class="max-w-4xl mx-auto p-4 space-y-4">
 
 <section id="v-carteira" class="space-y-4">
-  <h1 id="ola" class="text-lg font-extrabold"></h1>
+  <!-- Cabeçalho com o logo do app -->
+  <header class="flex items-center gap-3">
+    <img src="logo.jpeg" alt="Logo Desafio da Poupança 2027" class="w-11 h-11 rounded-xl object-cover shadow-sm shrink-0">
+    <div>
+      <h1 id="ola" class="text-lg font-extrabold leading-tight"></h1>
+      <p class="text-xs text-slate-500">Carteira Digital 2027</p>
+    </div>
+  </header>
+
   <div id="intro" class="card flex gap-3 items-center text-sm" hidden>
     <p class="flex-1">Toque em um valor na Tabela quando guardar o dinheiro. Tudo fica salvo neste aparelho.</p>
     <button class="sec" data-a="fecharIntro">Entendi</button>
@@ -205,7 +217,7 @@ async function pedirPermissao(){
 async function lembrar(){
   const msg='Hora de guardar um valor do seu desafio!';
   if('Notification' in window && Notification.permission==='granted'){
-    try{new Notification('Desafio 2027',{body:msg});toast(msg);return}catch{}
+    try{new Notification('Desafio 2027',{body:msg,icon:'logo.png'});toast(msg);return}catch{}
   }
   toast(msg+' (aviso só dentro do app)');
 }
