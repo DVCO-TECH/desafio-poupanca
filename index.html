@@ -181,17 +181,12 @@ const Nuvem={
     const redirectTo=window.location.href.split('#')[0];
     if(provedor==='email'){
       const limpo=(email||'').trim();
-      if(!limpo) throw Error('Digite um e-mail válido.');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo)) throw Error('Digite um e-mail válido.');
       const {error}=await sb.auth.signInWithOtp({email:limpo,options:{emailRedirectTo:redirectTo}});
       if(error) throw error;
       return 'Enviamos o link mágico para o seu e-mail.';
     }
-    if(provedor==='google'){
-      const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo}});
-      if(error) throw error;
-      return 'Redirecionando para o Google...';
-    }
-    throw Error('Provedor inválido.');
+    throw Error('Provedor não habilitado.');
   },
   async baixar(){
     if(!sb||!this.sessao?.user) return null;
@@ -215,11 +210,20 @@ const Nuvem={
   }
 };
 
-let S=Local.ler(), filtro='todos', tt;
+let S=Local.ler(), filtro='todos', tt, sincronizando=false, filaEnvio=Promise.resolve();
+
+function enfileirarEnvio(estado){
+  if(!Nuvem.sessao?.user||sincronizando) return;
+  const snapshot=JSON.parse(JSON.stringify(estado));
+  filaEnvio=filaEnvio
+    .then(()=>Nuvem.enviar(snapshot))
+    .catch(()=>toast('Erro ao sincronizar na nuvem.'));
+}
+
 const salvar=()=>{
   Local.gravar(S);
   render();
-  if(Nuvem.sessao?.user) Nuvem.enviar(S).catch(()=>toast('Erro ao sincronizar na nuvem.'));
+  enfileirarEnvio(S);
 };
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
 function confirmar(titulo,texto,ok){
@@ -296,7 +300,8 @@ async function lembrar(){
 async function sincronizarSessao(sessao){
   Nuvem.sessao=sessao;
   render();
-  if(!sessao?.user) return;
+  if(!sessao?.user||sincronizando) return;
+  sincronizando=true;
   try{
     const remoto=await Nuvem.baixar();
     S=mesclarEstados(S,remoto);
@@ -306,6 +311,8 @@ async function sincronizarSessao(sessao){
     toast('Progresso sincronizado com a nuvem');
   }catch{
     toast('Não foi possível sincronizar agora. Dados mantidos no aparelho.');
+  }finally{
+    sincronizando=false;
   }
 }
 
