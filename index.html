@@ -9,6 +9,11 @@
 <!-- Favicon e ícone para tela inicial do celular -->
 <link rel="icon" href="logo.jpeg">
 <link rel="apple-touch-icon" href="logo.jpeg">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desafio 2027">
 
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -375,6 +380,12 @@ acoes.aba('carteira'); verificar(); setInterval(verificar,30000);
 if(sb){
   sb.auth.getSession().then(({data})=>sincronizarSessao(data.session));
   sb.auth.onAuthStateChange((_ev,sessao)=>sincronizarSessao(sessao));
+}
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
 }
 </script>
 </body>
