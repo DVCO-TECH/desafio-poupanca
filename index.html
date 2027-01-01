@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script>tailwind.config={theme:{extend:{colors:{nevoa:'#F2F5F7',petroleo:'#0F4C5C',coral:'#FF6B4A',tinta:'#12323A'},fontFamily:{sans:['Manrope','system-ui','sans-serif']}}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style type="text/tailwindcss">
 .card{@apply bg-white rounded-2xl p-4 shadow-sm}
 .btn{@apply rounded-xl px-4 py-3 font-semibold text-sm active:scale-95 transition}
@@ -90,11 +91,13 @@ dialog::backdrop{background:rgb(15 76 92/.6)}
   </div>
   <div class="card space-y-2">
     <h2 class="font-extrabold">Perfil e backup</h2>
+    <p id="status-nuvem" class="text-xs text-slate-600">Modo local (guest-first)</p>
     <label class="block text-sm">Apelido (opcional)<input id="nome" maxlength="30" class="campo mt-1"></label>
     <button class="sec w-full" data-a="exportar">Exportar progresso (JSON)</button>
     <button class="sec w-full" data-a="importar">Importar backup (JSON)</button>
     <input id="arquivo" type="file" accept=".json,application/json" hidden>
     <button class="pri w-full" data-a="nuvem">Salvar na nuvem / Acessar em outro celular</button>
+    <button class="sec w-full" id="btn-sair" data-a="sair" hidden>Sair da conta</button>
     <button class="btn w-full text-red-700" data-a="resetar">Resetar desafio</button>
   </div>
 </section>
@@ -115,7 +118,7 @@ dialog::backdrop{background:rgb(15 76 92/.6)}
 </dialog>
 <dialog id="d-nuvem">
   <h3 class="font-extrabold text-lg">Seu progresso em qualquer celular</h3>
-  <p class="text-sm my-3">Com a nuvem, você recupera a carteira se trocar de aparelho ou limpar o navegador. A sincronização ainda não está disponível. Por enquanto, use o backup em JSON.</p>
+  <p class="text-sm my-3">Ao entrar, o progresso salvo neste aparelho será mesclado com a sua conta na nuvem sem perder depósitos. Você também pode manter o backup em JSON.</p>
   <input type="email" class="campo mb-2" placeholder="nome@email.com" aria-label="Seu e-mail" id="email">
   <button class="pri w-full mb-2" data-a="entrar" data-t="email">Receber link mágico</button>
   <button class="sec w-full mb-2" data-a="entrar" data-t="google">Continuar com Google</button>
@@ -124,6 +127,10 @@ dialog::backdrop{background:rgb(15 76 92/.6)}
 
 <script>
 const CHAVE='desafio2027', N=317, META=1004890;
+const TABELA_NUVEM='desafios_2027';
+const SUPABASE_URL='https://jwpxkeuyoxtzuwawjtqn.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_u2Mjq7LED-3VAmxy_RExsA_GvVGrIDI';
+
 const valor=i=>10+20*i; // em centavos, sem erro de arredondamento
 const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const dia=(d=new Date())=>d.toLocaleDateString('pt-BR');
@@ -145,14 +152,76 @@ const Local={
   ler(){try{return limpar(JSON.parse(localStorage.getItem(CHAVE)))}catch{return padrao()}},
   gravar(s){try{localStorage.setItem(CHAVE,JSON.stringify(s))}catch{toast('Não foi possível salvar neste navegador. Exporte um backup.')}}
 };
-// Ponto de integração: implemente com Supabase ou Firebase
+
+function mesclarEstados(local,remoto){
+  let base=padrao(), atual=padrao();
+  try{base=limpar(remoto)}catch{}
+  try{atual=limpar(local)}catch{}
+  const pagos={...base.pagos};
+  for(const [k,dataLocal] of Object.entries(atual.pagos)){
+    const dataRemota=pagos[k];
+    if(!dataRemota||Date.parse(dataLocal)<Date.parse(dataRemota)) pagos[k]=dataLocal;
+  }
+  return {
+    pagos,
+    nome:atual.nome||base.nome,
+    hora:atual.hora||base.hora,
+    ativo:atual.ativo||base.ativo,
+    avisado:atual.avisado>base.avisado?atual.avisado:base.avisado,
+    intro:atual.intro||base.intro
+  };
+}
+
+const temSupabase=window.supabase && !SUPABASE_ANON_KEY.startsWith('COLE_AQUI');
+const sb=temSupabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+
 const Nuvem={
-  async entrar(provedor,email){throw Error('Sincronização em breve')},
-  async enviar(estado){}, async baixar(){return null}
+  sessao:null,
+  async entrar(provedor,email){
+    if(!sb) throw Error('Configure a anon key do Supabase no código.');
+    const redirectTo=window.location.href.split('#')[0];
+    if(provedor==='email'){
+      const limpo=(email||'').trim();
+      if(!limpo) throw Error('Digite um e-mail válido.');
+      const {error}=await sb.auth.signInWithOtp({email:limpo,options:{emailRedirectTo:redirectTo}});
+      if(error) throw error;
+      return 'Enviamos o link mágico para o seu e-mail.';
+    }
+    if(provedor==='google'){
+      const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo}});
+      if(error) throw error;
+      return 'Redirecionando para o Google...';
+    }
+    throw Error('Provedor inválido.');
+  },
+  async baixar(){
+    if(!sb||!this.sessao?.user) return null;
+    const {data,error}=await sb.from(TABELA_NUVEM).select('estado').eq('user_id',this.sessao.user.id).maybeSingle();
+    if(error) throw error;
+    return data?.estado||null;
+  },
+  async enviar(estado){
+    if(!sb||!this.sessao?.user) return;
+    const {error}=await sb.from(TABELA_NUVEM).upsert({
+      user_id:this.sessao.user.id,
+      estado,
+      updated_at:new Date().toISOString()
+    },{onConflict:'user_id'});
+    if(error) throw error;
+  },
+  async sair(){
+    if(!sb) return;
+    await sb.auth.signOut();
+    this.sessao=null;
+  }
 };
 
 let S=Local.ler(), filtro='todos', tt;
-const salvar=()=>{Local.gravar(S);render()};
+const salvar=()=>{
+  Local.gravar(S);
+  render();
+  if(Nuvem.sessao?.user) Nuvem.enviar(S).catch(()=>toast('Erro ao sincronizar na nuvem.'));
+};
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
 function confirmar(titulo,texto,ok){
   const d=$('dlg'); $('d-titulo').textContent=titulo; $('d-texto').textContent=texto;
@@ -209,6 +278,9 @@ function render(){
   $('lista').innerHTML=hist.map(([i,d])=>`<li class="flex justify-between py-3 text-sm"><span>${new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span><b class="text-petroleo">+ ${brl(valor(+i))}</b></li>`).join('')||'<li class="text-sm py-3">Seu primeiro depósito aparece aqui. Escolha um valor na Tabela.</li>';
   $('hora').value=S.hora; $('ativo').checked=S.ativo; $('nome').value=S.nome;
   $('perm').textContent=!('Notification' in window)?'Este navegador não oferece notificações. O aviso aparece dentro do app.':Notification.permission==='denied'?'Notificações bloqueadas. Libere nas configurações do navegador.':'As notificações funcionam com o app aberto, em navegadores compatíveis.';
+  const emailUser=Nuvem.sessao?.user?.email;
+  $('status-nuvem').textContent=emailUser?`Conectado na nuvem: ${emailUser}`:'Modo local (guest-first)';
+  $('btn-sair').hidden=!emailUser;
 }
 
 async function pedirPermissao(){
@@ -217,9 +289,25 @@ async function pedirPermissao(){
 async function lembrar(){
   const msg='Hora de guardar um valor do seu desafio!';
   if('Notification' in window && Notification.permission==='granted'){
-    try{new Notification('Desafio 2027',{body:msg,icon:'logo.png'});toast(msg);return}catch{}
+    try{new Notification('Desafio 2027',{body:msg,icon:'logo.jpeg'});toast(msg);return}catch{}
   }
   toast(msg+' (aviso só dentro do app)');
+}
+
+async function sincronizarSessao(sessao){
+  Nuvem.sessao=sessao;
+  render();
+  if(!sessao?.user) return;
+  try{
+    const remoto=await Nuvem.baixar();
+    S=mesclarEstados(S,remoto);
+    Local.gravar(S);
+    await Nuvem.enviar(S);
+    render();
+    toast('Progresso sincronizado com a nuvem');
+  }catch{
+    toast('Não foi possível sincronizar agora. Dados mantidos no aparelho.');
+  }
 }
 
 const acoes={
@@ -243,7 +331,20 @@ const acoes={
   importar(){$('arquivo').click()},
   resetar(){confirmar('Resetar desafio?','Todos os depósitos e ajustes serão apagados. Exporte um backup antes, se quiser.',()=>{S=padrao();salvar();toast('Desafio resetado')})},
   nuvem(){$('d-nuvem').showModal()},
-  async entrar(t){try{await Nuvem.entrar(t,$('email').value)}catch(e){$('d-nuvem').close();toast(e.message)}}
+  async entrar(t){
+    try{
+      const msg=await Nuvem.entrar(t,$('email').value);
+      $('d-nuvem').close();
+      toast(msg);
+    }catch(e){
+      toast(e.message||'Erro ao entrar.');
+    }
+  },
+  async sair(){
+    await Nuvem.sair();
+    render();
+    toast('Saiu da conta. Seus dados locais continuam salvos.');
+  }
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.t)});
 
@@ -264,6 +365,11 @@ function verificar(){
   if(S.ativo&&agora>=S.hora&&S.avisado!==dia()&&!$('banner').hidden){S.avisado=dia();salvar();lembrar()}
 }
 acoes.aba('carteira'); verificar(); setInterval(verificar,30000);
+
+if(sb){
+  sb.auth.getSession().then(({data})=>sincronizarSessao(data.session));
+  sb.auth.onAuthStateChange((_ev,sessao)=>sincronizarSessao(sessao));
+}
 </script>
 </body>
 </html>
